@@ -254,6 +254,7 @@ const ABOUT = {
 };
 route(/^\/about$/, async () => {
   const h = await api('/api/home').catch(() => ({ gallery: [], press: [] }));
+  const H = await loadHistory().catch(() => ({ officers: [] }));
   const pics = (h.gallery || []).map((g) => g.cover).filter(Boolean);
   const pic = (i) => esc(pics[i % Math.max(1, pics.length)] || '/media/hero-poster.jpg');
   app.innerHTML = `
@@ -261,7 +262,7 @@ route(/^\/about$/, async () => {
     <span class="eyebrow">About Mudeuri Lions</span>
     <h1>광주 무드리<br>라이온스클럽</h1>
     <p>"우리는 봉사한다." 국제라이온스협회 355-B1지구의 한 가족으로, 광주의 이웃을 찾아 손을 내밀어 온 봉사 클럽입니다.</p>
-    <div class="about-nav"><a href="#greet">인사말</a><a href="#overview">클럽 개요</a><a href="#service">봉사 활동</a><a href="#presidents">역대 회장</a><a href="#contact">오시는 길</a></div>
+    <div class="about-nav"><a href="#greet">인사말</a><a href="#overview">클럽 개요</a><a href="#service">봉사 활동</a><a href="#presidents">역대 회장</a><a href="/about/history#albums" data-link>연도별 앨범</a><a href="#contact">오시는 길</a></div>
   </div></section>
 
   <section class="sec" id="greet"><div class="wrap split">
@@ -289,8 +290,8 @@ route(/^\/about$/, async () => {
 
   <section class="sec alt"><div class="wrap two">
     <div class="reveal" id="presidents"><span class="eyebrow dark">Presidents</span><h2 class="h2s">역대 회장</h2>
-      <div class="pres">${ABOUT.presidents.map(([n, y, name]) => `<div><span>${n || '&nbsp;'}</span><b>${name}</b><small>${y}</small></div>`).join('')}</div>
-      <p class="hint2">전체 역대 임원진·수상경력·20년사·클럽헌장은 회원 전용 <a href="/board/club" data-link>클럽자료</a>에 있습니다.</p></div>
+      <div class="pres">${(H.officers || []).slice().reverse().slice(0, 8).map((o) => `<a href="/about/history#officers" data-link><span>${o.gen}대</span><b>${esc(o.president || '')}</b><small>${o.term}</small></a>`).join('')}</div>
+      <div class="pres-more"><a class="btn btn-blue" href="/about/history#officers" data-link>역대 회장단·임원 전체</a><a class="btn btn-line" href="/about/history#albums" data-link>연도별 앨범</a></div></div>
     <div class="reveal"><span class="eyebrow dark">Club Life</span><h2 class="h2s">함께하는 클럽 생활</h2>
       ${ABOUT.life.map(([t, d]) => `<div class="life"><b>${t}</b><p>${d}</p></div>`).join('')}
       <a class="btn btn-blue" href="/signup" data-link style="margin-top:18px">회원가입 신청</a></div>
@@ -301,9 +302,43 @@ route(/^\/about$/, async () => {
 
   <section class="sec alt" id="contact"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">Contact</span><h2>오시는 길</h2><p>광주광역시 서구 금화로 488 · 정확한 모임 장소는 공지사항과 연중일정에서 안내합니다.</p></div></div>
     <iframe class="map reveal" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=%EA%B4%91%EC%A3%BC%EA%B4%91%EC%97%AD%EC%8B%9C%20%EC%84%9C%EA%B5%AC%20%EA%B8%88%ED%99%94%EB%A1%9C%20488&z=16&output=embed"></iframe></div></section>`;
-  $$('.about-nav a').forEach((a) => (a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); }));
+  $$('.about-nav a[href^="#"]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); }));
 });
 
+// ---------- 역대 회장단 · 연도별 앨범 ----------
+let historyCache;
+async function loadHistory() { if (!historyCache) historyCache = await fetch('/data/history.json').then((r) => r.json()); return historyCache; }
+route(/^\/about\/history$/, async () => {
+  const H = await loadHistory();
+  const tab = location.hash === '#albums' ? 'albums' : 'officers';
+  const offs = H.officers;
+  const albums = [...H.albums].sort((a, b) => b.year.localeCompare(a.year));
+  app.innerHTML = subhero('History', '역대 회장단 · 연도별 앨범', '2002년 창립부터 지금까지, 무드리 라이온스클럽을 이끈 회장단과 이·취임식 기록입니다.') + `
+  <section class="page wrap hist">
+    <div class="hist-tabs"><a href="#officers" class="${tab === 'officers' ? 'on' : ''}">역대 회장단·임원</a><a href="#albums" class="${tab === 'albums' ? 'on' : ''}">연도별 앨범</a></div>
+    <div id="hOfficers" ${tab === 'officers' ? '' : 'hidden'}>
+      <div class="gen-chips">${[...offs].reverse().map((o) => `<a href="#gen-${o.gen}">${o.gen}대</a>`).join('')}</div>
+      <ol class="gens">${[...offs].reverse().map((o) => `
+        <li class="gen reveal" id="gen-${o.gen}">
+          <div class="gen-hd"><span class="gen-no">제${o.gen}대</span><b>${esc(o.president || '')}${o.president ? ' 회장' : ''}</b><small>${esc(o.term)} 회기</small></div>
+          ${o.img ? `<button class="gen-img" data-src="${esc(o.img)}"><img loading="lazy" src="${esc(o.img)}" alt="${o.gen}대 회장단·임원 (${esc(o.term)})"></button>` : `<div class="gen-none">${esc(o.note || '자료 준비 중')}</div>`}
+        </li>`).join('')}</ol>
+      <p class="hint2">옛 홈페이지 '역대임원진'에 올라 있던 자료를 회기별로 나눠 옮겼습니다. 3·4·13·14·19·22대 자료는 옛 홈페이지에도 없어 추가되는 대로 올리겠습니다.</p>
+    </div>
+    <div id="hAlbums" ${tab === 'albums' ? '' : 'hidden'}>
+      <div class="gen-chips">${albums.map((a) => `<a href="#y-${a.year}">${a.year}</a>`).join('')}</div>
+      ${albums.map((a) => `<div class="album reveal" id="y-${a.year}"><div class="album-hd"><b>${a.year}</b><span>${esc(a.title)}</span><small>${a.photos.length}장</small></div>
+        <div class="album-grid ${a.photos.length === 1 ? 'one' : ''}">${a.photos.map((p, i) => `<button class="ph" data-al="${a.year}" data-i="${i}"><img loading="lazy" src="${esc(p)}" alt="${esc(a.title)} ${i + 1}"></button>`).join('')}</div></div>`).join('')}
+    </div>
+  </section>`;
+  const show = (t) => { $('#hOfficers').hidden = t !== 'officers'; $('#hAlbums').hidden = t !== 'albums'; $$('.hist-tabs a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + t)); history_replace(t); };
+  const history_replace = (t) => window.history.replaceState(null, '', '/about/history#' + t);
+  $$('.hist-tabs a').forEach((a) => (a.onclick = (e) => { e.preventDefault(); show(a.getAttribute('href').slice(1)); observeReveal(); }));
+  $$('.gen-chips a').forEach((a) => (a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  const offImgs = offs.filter((o) => o.img).map((o) => o.img);
+  $$('.gen-img').forEach((b) => (b.onclick = () => openLb(offImgs, offImgs.indexOf(b.dataset.src))));
+  $$('.album .ph').forEach((b) => (b.onclick = () => openLb(albums.find((a) => a.year === b.dataset.al).photos, +b.dataset.i)));
+});
 // ---------- 게시판 ----------
 let boardsCache = null;
 async function boards() { if (!boardsCache) boardsCache = await api('/api/boards'); return boardsCache; }

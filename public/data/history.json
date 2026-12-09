@@ -1,0 +1,245 @@
+{
+ "officers": [
+  {
+   "gen": 1,
+   "term": "2002-2003",
+   "img": "/media/history/officers-01.jpg",
+   "president": "조명래"
+  },
+  {
+   "gen": 2,
+   "term": "2003-2004",
+   "img": "/media/history/officers-02.jpg",
+   "president": "이종철"
+  },
+  {
+   "gen": 5,
+   "term": "2006-2007",
+   "img": "/media/history/officers-05.jpg",
+   "president": "김범호"
+  },
+  {
+   "gen": 6,
+   "term": "2007-2008",
+   "img": "/media/history/officers-06.jpg",
+   "president": "변의섭"
+  },
+  {
+   "gen": 7,
+   "term": "2008-2009",
+   "img": "/media/history/officers-07.jpg",
+   "president": "박송배"
+  },
+  {
+   "gen": 8,
+   "term": "2009-2010",
+   "img": "/media/history/officers-08.jpg",
+   "president": "김귀식"
+  },
+  {
+   "gen": 9,
+   "term": "2010-2011",
+   "img": "/media/history/officers-09.jpg",
+   "president": "김국현"
+  },
+  {
+   "gen": 10,
+   "term": "2011-2012",
+   "img": "/media/history/officers-10.jpg",
+   "president": "박상국"
+  },
+  {
+   "gen": 11,
+   "term": "2012-2013",
+   "img": "/media/history/officers-11.jpg",
+   "president": "이기득"
+  },
+  {
+   "gen": 12,
+   "term": "2013-2014",
+   "img": "/media/history/officers-12.jpg",
+   "president": "고단석"
+  },
+  {
+   "gen": 15,
+   "term": "2016-2017",
+   "img": "/media/history/officers-15.jpg",
+   "president": "윤영찬"
+  },
+  {
+   "gen": 16,
+   "term": "2017-2018",
+   "img": "/media/history/officers-16.jpg",
+   "president": "김경주"
+  },
+  {
+   "gen": 17,
+   "term": "2018-2019",
+   "img": "/media/history/officers-17.jpg",
+   "president": "김병조"
+  },
+  {
+   "gen": 18,
+   "term": "2019-2020",
+   "img": "/media/history/officers-18.jpg",
+   "president": "김성수"
+  },
+  {
+   "gen": 20,
+   "term": "2021-2022",
+   "img": "/media/history/officers-20.jpg",
+   "president": "소영식"
+  },
+  {
+   "gen": 21,
+   "term": "2022-2023",
+   "president": "박병주",
+   "img": null,
+   "note": "임원 명단 자료 없음"
+  },
+  {
+   "gen": 23,
+   "term": "2024-2025",
+   "img": "/media/history/officers-23.jpg",
+   "president": "조기섭"
+  },
+  {
+   "gen": 24,
+   "term": "2025-2026",
+   "img": "/media/history/officers-24.jpg",
+   "president": "염달성"
+  },
+  {
+   "gen": 25,
+   "term": "2026-2027",
+   "img": "/media/history/officers-25.jpg",
+   "president": "양병진"
+  }
+ ],
+ "albums": [
+  {
+   "year": "2003",
+   "title": "2003년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2003-1.jpg",
+    "/media/history/album-2003-2.jpg"
+   ]
+  },
+  {
+   "year": "2004",
+   "title": "2004년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2004-1.jpg"
+   ]
+  },
+  {
+   "year": "2008",
+   "title": "2008년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2008-1.jpg"
+   ]
+  },
+  {
+   "year": "2009",
+   "title": "2009년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2009-1.jpg"
+   ]
+  },
+  {
+   "year": "2010",
+   "title": "2010년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2010-1.jpg"
+   ]
+  },
+  {
+   "year": "2013",
+   "title": "2013년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2013-1.jpg"
+   ]
+  },
+  {
+   "year": "2014",
+   "title": "2014년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2014-1.jpg"
+   ]
+  },
+  {
+   "year": "2015",
+   "title": "2015년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2015-1.jpg"
+   ]
+  },
+  {
+   "year": "2016",
+   "title": "2016년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2016-1.jpg"
+   ]
+  },
+  {
+   "year": "2018",
+   "title": "2018년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2018-1.jpg"
+   ]
+  },
+  {
+   "year": "2019",
+   "title": "2019년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2019-1.jpg"
+   ]
+  },
+  {
+   "year": "2020",
+   "title": "2020년 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2020-1.jpg"
+   ]
+  },
+  {
+   "year": "2024",
+   "title": "2024-2025 무드리 라이온스클럽 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2024-0.jpg",
+    "/media/history/album-2024-1.jpg",
+    "/media/history/album-2024-2.jpg",
+    "/media/history/album-2024-3.jpg",
+    "/media/history/album-2024-4.jpg",
+    "/media/history/album-2024-5.jpg",
+    "/media/history/album-2024-6.jpg"
+   ]
+  },
+  {
+   "year": "2025",
+   "title": "2025-2026 (24대) 회장 이·취임식",
+   "photos": [
+    "/media/history/album-2025-1.jpg",
+    "/media/history/album-2025-2.jpg",
+    "/media/history/album-2025-3.jpg",
+    "/media/history/album-2025-4.jpg",
+    "/media/history/album-2025-5.jpg",
+    "/media/history/album-2025-6.jpg",
+    "/media/history/album-2025-7.jpg",
+    "/media/history/album-2025-8.jpg",
+    "/media/history/album-2025-9.jpg",
+    "/media/history/album-2025-10.jpg",
+    "/media/history/album-2025-11.jpg",
+    "/media/history/album-2025-12.jpg"
+   ]
+  },
+  {
+   "year": "2026",
+   "title": "2026-2027 (25대) 집행부",
+   "photos": [
+    "/media/history/album-2026-1.jpg",
+    "/media/history/album-2026-2.jpg"
+   ]
+  }
+ ]
+}
