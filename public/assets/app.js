@@ -208,9 +208,9 @@ route(/^\/lions$/, async () => {
   <section class="sec alt"><div class="wrap two">
     <div class="reveal"><span class="eyebrow dark">History</span><h2 style="font-size:clamp(28px,3.4vw,42px);letter-spacing:-.04em;margin:12px 0 28px">라이온스가 걸어온 길</h2>
       <div class="timeline">
-        <div><b>1917</b><p>멜빈 존스가 시카고에서 라이온스클럽 협회를 창립</p></div>
-        <div><b>1925</b><p>헬렌 켈러가 국제대회에서 라이온스에게 '어둠과 싸우는 기사'가 되어 달라고 호소, 시력 보호 봉사가 대표 사업으로 자리잡음</p></div>
-        <div><b>1945</b><p>유엔 헌장 제정 과정에 비정부기구 자문으로 참여</p></div>
+        <div class="tl-p"><img src="/media/lions/melvin-jones.jpg" alt="멜빈 존스" loading="lazy"><div><b>1917</b><p>멜빈 존스가 시카고에서 라이온스클럽 협회를 창립</p><small>창시자 멜빈 존스 (Melvin Jones, 1879-1961)</small></div></div>
+        <div class="tl-p"><img src="/media/lions/helen-keller.jpg" alt="헬렌 켈러" loading="lazy"><div><b>1925</b><p>헬렌 켈러가 국제대회에서 라이온스에게 '어둠과 싸우는 기사'가 되어 달라고 호소, 시력 보호 봉사가 대표 사업으로 자리잡음</p><small>헬렌 켈러 (Helen Keller, 1880-1968)</small></div></div>
+        <div class="tl-p"><img src="/media/lions/un-charter-1945.jpg" alt="1945년 유엔 헌장 서명" loading="lazy"><div><b>1945</b><p>유엔 헌장 제정 과정에 비정부기구 자문으로 참여</p><small>샌프란시스코 유엔 헌장 서명 장면</small></div></div>
         <div><b>1968</b><p>국제라이온스재단(LCIF) 설립, 재난 구호와 인도주의 사업 지원</p></div>
         <div><b>오늘</b><p>전 세계 회원이 지역 곳곳에서 We Serve 정신을 실천</p></div>
       </div></div>
@@ -300,7 +300,7 @@ route(/^\/about$/, async () => {
   ${(h.press || []).length ? `<section class="sec"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">In the News</span><h2>언론에 소개된 무드리</h2></div><a class="more" href="/board/press" data-link>전체 →</a></div>
     <div class="grid">${h.press.slice(0, 3).map((p) => `<a class="card reveal" href="/post/${p.id}" data-link><div class="th" style="background-image:url('${esc(thumb(p.cover))}')"></div><div class="bd"><span class="press-name">${esc(p.source_name || '')}</span><h3>${esc(p.title)}</h3><div class="meta">${fmtDate(p.created_at)}</div></div></a>`).join('')}</div></div></section>` : ''}
 
-  <section class="sec alt" id="contact"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">Contact</span><h2>오시는 길</h2><p>광주광역시 서구 금화로 488 · 정확한 모임 장소는 공지사항과 연중일정에서 안내합니다.</p></div></div>
+  <section class="sec alt" id="contact"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">Contact</span><h2>오시는 길</h2><p><b>(우 61931) 광주광역시 서구 금화로 488 (농성2동 628-6)</b><br>정확한 모임 장소는 공지사항과 연중일정에서 안내합니다.</p></div></div>
     <iframe class="map reveal" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=%EA%B4%91%EC%A3%BC%EA%B4%91%EC%97%AD%EC%8B%9C%20%EC%84%9C%EA%B5%AC%20%EA%B8%88%ED%99%94%EB%A1%9C%20488&z=16&output=embed"></iframe></div></section>`;
   $$('.about-nav a[href^="#"]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); }));
 });

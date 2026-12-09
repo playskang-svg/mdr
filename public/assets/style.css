@@ -478,3 +478,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .album-grid .ph:hover img{transform:scale(1.04)}
 @media (max-width:900px){.gens{grid-template-columns:1fr}.pres{grid-template-columns:repeat(2,1fr)}.gen-chips{top:56px}}
 @media (max-width:560px){.album-grid{grid-template-columns:repeat(2,1fr)}.album-hd b{font-size:24px}.hist-tabs a{padding:10px 16px;font-size:14px}}
+
+/* 라이온스 역사 인물 사진 */
+.timeline .tl-p{display:flex;gap:14px;align-items:flex-start}
+.timeline .tl-p::before{top:22px}
+.timeline .tl-p>div::before{display:none}
+.timeline .tl-p img{flex:0 0 64px;width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 2px var(--gold),0 6px 16px rgba(10,30,80,.15);filter:grayscale(.15)}
+.timeline .tl-p small{display:block;margin-top:4px;color:var(--mute);font-size:13px}
+.ft-addr{margin-top:4px;opacity:.85;font-size:13.5px}
+@media (max-width:560px){.timeline .tl-p img{flex-basis:52px;width:52px;height:52px}}
