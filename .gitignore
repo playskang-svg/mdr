@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.env
+.dev.vars
+# 회원 개인정보·원본 수집물은 저장소에 올리지 않는다
+import/
+data/seed*.sql
+data/images/
