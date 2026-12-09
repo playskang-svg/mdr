@@ -487,3 +487,25 @@ button,input,select,textarea{font:inherit;color:inherit}
 .timeline .tl-p small{display:block;margin-top:4px;color:var(--mute);font-size:13px}
 .ft-addr{margin-top:4px;opacity:.85;font-size:13.5px}
 @media (max-width:560px){.timeline .tl-p img{flex-basis:52px;width:52px;height:52px}}
+
+/* 모바일 헤더·회원 명부 */
+.gnb-user{display:none}
+@media (max-width:960px){
+  .gnb-user{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+  .gnb-user a{color:var(--blue)!important;font-weight:700}
+  .hd-in{gap:12px}
+  .burger{order:4;margin-left:0}
+  .hd-user{margin-left:auto}
+}
+@media (max-width:640px){
+  .hide-s{display:none!important}
+  .logo{min-width:0}
+  .logo span{font-size:15px;white-space:nowrap}
+  .hd-user .btn{padding:0 11px}
+  .mgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .mcard2{padding:14px!important;gap:10px!important}
+  .mcard2 .avatar{width:38px!important;height:38px!important;font-size:15px!important;flex:0 0 38px}
+  .mcard2 b{font-size:15px}
+  .tabs{flex-wrap:wrap}
+}
+@media (max-width:360px){.logo span b{display:block}.logo span{font-size:13.5px;line-height:1.15}}

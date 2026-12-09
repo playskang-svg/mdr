@@ -241,7 +241,7 @@ r.add('DELETE', '/api/events/:id', async (ctx) => { await requireAdmin(ctx); awa
 // ---------- 회원 명부 (회원 전용) ----------
 r.add('GET', '/api/members', async (ctx) => {
   await requireMember(ctx);
-  return all(ctx.env, "SELECT name,position,phone FROM users WHERE status='active' AND name IS NOT NULL AND name<>'' AND account<>'__admin' ORDER BY CASE WHEN position IS NULL OR position='' THEN 1 ELSE 0 END, name");
+  return all(ctx.env, "SELECT name,position,phone FROM users WHERE status='active' AND name IS NOT NULL AND name<>'' AND account NOT IN ('__admin','admin') ORDER BY CASE WHEN position IS NULL OR position='' THEN 1 ELSE 0 END, name");
 });
 
 // ---------- 관리자 ----------

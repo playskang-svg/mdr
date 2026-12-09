@@ -32,9 +32,10 @@ async function loadMe() {
 }
 function renderUser() {
   const el = $('#hdUser');
+  const gu = $('#gnbUser'); if (gu) gu.innerHTML = store.user ? `<a href="/mypage" data-link>내 정보 (${esc(store.user.name || store.user.account)})</a>${isAdmin() ? '<a href="/admin" data-link>관리자 페이지</a>' : ''}` : '<a href="/signup" data-link>회원가입 신청</a>';
   if (store.user) {
     el.innerHTML = `${isAdmin() ? '<a class="btn btn-ghost btn-sm hide-m" href="/admin" data-link>관리</a>' : ''}
-      <a class="btn btn-ghost btn-sm" href="/mypage" data-link>${esc(store.user.name || store.user.account)}님</a>
+      <a class="btn btn-ghost btn-sm hide-s" href="/mypage" data-link>${esc(store.user.name || store.user.account)}님</a>
       <button class="btn btn-gold btn-sm" id="logoutBtn">로그아웃</button>`;
     $('#logoutBtn').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} store.token = ''; store.user = null; renderUser(); go('/'); toast('로그아웃했습니다.'); };
   } else {
@@ -659,7 +660,7 @@ route(/^\/members$/, async () => {
   const list = await api('/api/members');
   const b = await boards();
   app.innerHTML = subhero('Members Only', '회원전용', '무드리 가족 명부와 회원 전용 게시판입니다.') + `<section class="page wrap"><div class="tabs">
-    ${['monthly', 'board', 'free', 'archive'].map((s) => b.find((x) => x.slug === s)).filter(Boolean).map((x) => `<a href="/board/${x.slug}" data-link>${esc(x.name)} 🔒</a>`).join('')}</div>
+    ${['club', 'monthly', 'board', 'free', 'archive'].map((s) => b.find((x) => x.slug === s)).filter(Boolean).map((x) => `<a href="/board/${x.slug}" data-link>${esc(x.name)} 🔒</a>`).join('')}</div>
     <div class="toolbar"><span class="total">회원 <b>${list.length}</b>명</span></div>
     <div class="mgrid">${list.map((m) => `<div class="mcard2"><div class="avatar">${esc((m.name || '?').slice(0, 1))}</div><div><b>${esc(m.name)}</b><span>${esc(m.position || '회원')}</span>${m.phone ? `<br><a href="tel:${esc(m.phone)}" style="font-size:13.5px;color:var(--blue)">${esc(m.phone)}</a>` : ''}</div></div>`).join('')}</div>
   </section>`;
