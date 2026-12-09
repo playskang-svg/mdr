@@ -356,6 +356,16 @@ route(/^\/about\/history$/, async () => {
 let boardsCache = null;
 async function boards() { if (!boardsCache) boardsCache = await api('/api/boards'); return boardsCache; }
 const COMMUNITY = ['notice', 'event', 'monthly', 'board', 'free', 'archive'];
+// 게시판 상단 이동 막대: 뒤로가기 · (글 보기면) 목록 · 회원전용 홈(회원 게시판) 또는 홈
+const MEMBER_BOARDS = ['club', 'monthly', 'board', 'free', 'archive'];
+function boardNav(meta, slug, inPost) {
+  const member = MEMBER_BOARDS.includes(slug) || (meta && meta.read_level === 'member');
+  const home = member ? `<a class="bn-btn bn-home" href="/members" data-link>🏠 회원전용 홈</a>` : `<a class="bn-btn bn-home" href="/" data-link>🏠 홈</a>`;
+  return `<nav class="bnav"><button type="button" class="bn-btn" data-back>← 뒤로가기</button>${inPost ? `<a class="bn-btn" href="/board/${slug}" data-link>☰ 목록</a>` : ''}<span class="bn-sp"></span>${home}</nav>`;
+}
+let inAppNav = 0; const _push = history.pushState.bind(history); history.pushState = (...a) => { inAppNav++; return _push(...a); };
+window.addEventListener('popstate', () => { inAppNav = Math.max(0, inAppNav - 1); });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-back]'); if (!b) return; e.preventDefault(); if (inAppNav > 0) history.back(); else go(b.closest('.bnav')?.querySelector('.bn-home')?.getAttribute('href') || '/'); });
 function boardTabs(list, slug) {
   const group = COMMUNITY.includes(slug) ? COMMUNITY : [slug];
   if (group.length < 2) return '';
@@ -371,7 +381,7 @@ route(/^\/board\/([a-z]+)$/, async (slug) => {
   const head = subhero(slug === 'gallery' ? 'Service Gallery' : slug === 'press' ? 'Press' : 'Community', meta.name, meta.description);
   let data;
   try { data = await api(`/api/boards/${slug}/posts?page=${page}&q=${encodeURIComponent(q)}`); }
-  catch (e) { if (e.status === 403) { app.innerHTML = head + `<section class="page wrap">${boardTabs(list, slug) || '<div style="height:40px"></div>'}` + errorView(e).split('<section class="page wrap">')[1]; return; } throw e; }
+  catch (e) { if (e.status === 403) { app.innerHTML = head + `<section class="page wrap">${boardNav(meta, slug)}${boardTabs(list, slug)}` + errorView(e).split('<section class="page wrap">')[1]; return; } throw e; }
   const b = data.board;
   const canWrite = !!b.can_write;
   const pages = Math.max(1, Math.ceil(data.total / data.size));
@@ -385,7 +395,7 @@ route(/^\/board\/([a-z]+)$/, async (slug) => {
       <div class="bd"><h3>${esc(p.title)}</h3><p>${esc(p.excerpt)}</p><div class="meta"><span>${fmtDate(p.created_at)}</span>${p.author_name ? `<span>${esc(p.author_name)}</span>` : ''}</div></div></a>`).join('') || '<div class="empty">등록된 글이 없습니다.</div>'}</div>` : `
     <div class="grid">${data.items.map((p) => `<a class="card" href="/post/${p.id}" data-link><div class="th" style="background-image:url('${esc(thumb(p.cover))}')"></div>
       <div class="bd"><span class="press-name">${esc(p.source_name || '언론보도')}</span><h3>${esc(p.title)}</h3><p>${esc(p.excerpt)}</p><div class="meta">${fmtDate(p.created_at)}</div></div></a>`).join('') || '<div class="empty">등록된 기사가 없습니다.</div>'}</div>`;
-  app.innerHTML = head + `<section class="page wrap">${boardTabs(list, slug) || '<div style="height:40px"></div>'}
+  app.innerHTML = head + `<section class="page wrap">${boardNav(meta, slug)}${boardTabs(list, slug)}
     <div class="toolbar"><span class="total">전체 <b>${data.total}</b>건</span>
       <div class="search"><form id="sf" class="search"><input name="q" value="${esc(q)}" placeholder="제목·내용 검색"><button class="btn btn-ghost btn-sm" style="height:46px">검색</button></form>
       ${canWrite ? `<a class="btn btn-blue btn-sm" style="height:46px" href="/write/${slug}" data-link>✏️ 글쓰기</a>` : !store.user ? `<a class="btn btn-ghost btn-sm" style="height:46px" href="/login?next=/board/${slug}" data-link>로그인 후 글쓰기</a>` : ''}</div></div>
@@ -402,7 +412,7 @@ route(/^\/post\/([\w-]+)$/, async (id) => {
   const docs = files.filter((f) => f.kind !== 'image');
   const bodyHasImgs = /<img/i.test(p.body || '');
   const list = await boards();
-  app.innerHTML = subhero(b.name, b.name, b.description) + `<section class="page wrap">${boardTabs(list, b.slug) || '<div style="height:40px"></div>'}
+  app.innerHTML = subhero(b.name, b.name, b.description) + `<section class="page wrap">${boardNav(list.find((x) => x.slug === b.slug), b.slug, true)}${boardTabs(list, b.slug)}
   <article class="art">
     <header class="art-hd"><span class="bn">${esc(b.name)}</span><h1>${esc(p.title)}</h1>
       <div class="meta"><span>${fmtDate(p.created_at)}</span>${p.author_name ? `<span>${esc(p.author_name)}</span>` : ''}<span>조회 ${p.views + 1}</span></div></header>

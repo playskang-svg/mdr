@@ -597,3 +597,17 @@ button,input,select,textarea{font:inherit;color:inherit}
   .ft-links{gap:14px 18px;margin:22px 0}
   input,select,textarea{font-size:16px}
 }
+
+/* 게시판 상단 이동 막대 (2026-12-09) */
+.bnav{display:flex;gap:8px;align-items:center;margin:-26px 0 18px;position:relative;z-index:3;flex-wrap:wrap}
+.bnav .bn-sp{flex:1}
+.bn-btn{background:#fff;border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-weight:700;font-size:15px;box-shadow:var(--sh);display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:var(--ink,#111);font-family:inherit;line-height:1.2}
+.bn-btn:hover{border-color:var(--blue);color:var(--blue)}
+.bn-home{background:var(--blue);color:#fff;border-color:var(--blue)}
+.bn-home:hover{color:#fff;filter:brightness(1.1)}
+.bnav + .tabs{margin-top:0}
+@media (max-width:640px){
+  .bnav{margin:-22px 0 14px;gap:6px}
+  .bn-btn{padding:8px 13px;font-size:13.5px}
+  .bnav + .tabs{margin-top:0}
+}
