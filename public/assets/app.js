@@ -99,10 +99,7 @@ route(/^\/$/, async () => {
   const s = h.stats || {};
   app.innerHTML = `
   <section class="hero">
-    <div class="poster" style="background-image:url('/media/hero-poster.jpg')"></div>
-    <video id="heroVideo" autoplay muted loop playsinline preload="metadata" poster="/media/hero-poster.jpg">
-      <source src="/media/hero.mp4" type="video/mp4">
-    </video>
+    ${heroPano()}
     <div class="hero-in">
       <span class="eyebrow">Lions Clubs International · We Serve</span>
       <h1>이웃의 하루를<br><em>따뜻하게</em> 바꾸는 사람들</h1>
@@ -124,7 +121,7 @@ route(/^\/$/, async () => {
     <div class="stat"><b data-count="${s.members || 0}">0</b><span>함께하는 회원</span></div>
     <div class="stat"><b data-count="${s.activities || 0}">0</b><span>봉사·행사 기록</span></div>
     <div class="stat"><b data-count="${s.photos || 0}">0</b><span>현장 사진</span></div>
-    <div class="stat"><b>355-B1</b><span>국제라이온스 지구</span></div>
+    <div class="stat"><b data-count="355" data-suffix="-B1" data-plain="1">0</b><span>국제라이온스 지구</span></div>
   </div></section>
 
   <section class="sec"><div class="wrap split">
@@ -177,19 +174,34 @@ route(/^\/$/, async () => {
   drawHub('all');
   $$('#hubTabs button').forEach((b) => (b.onclick = () => { $$('#hubTabs button').forEach((x) => x.classList.toggle('on', x === b)); drawHub(b.dataset.k); }));
   countUp();
-  const v = $('#heroVideo');
-  if (v) { v.addEventListener('error', () => v.remove(), true); const p = v.play(); if (p) p.catch(() => {}); }
 });
+// 히어로: 실제 봉사 현장 사진을 3줄 파노라마로 천천히 흘린다(영상 대신).
+function heroPano() {
+  // media/pano: 봉사갤러리에서 골라 640x480 으로 줄인 현장 사진 27장(개인정보·문서 사진 제외)
+  const pics = Array.from({ length: 27 }, (_, i) => '/media/pano/p' + String(i + 1).padStart(2, '0') + '.jpg');
+  const rows = [[], [], []];
+  pics.forEach((u, i) => rows[i % 3].push(u));
+  return `<div class="pano" aria-hidden="true">${rows.map((r, i) => {
+    const imgs = r.map((u) => `<img src="${esc(u)}" alt="" decoding="async">`).join('');
+    return `<div class="pano-row r${i}"><div class="pano-track" style="animation-duration:${70 + i * 12}s">${imgs}${imgs}</div></div>`;
+  }).join('')}</div>`;
+}
 function evRow(e) {
   const d = new Date(e.start_date + 'T00:00:00');
   return `<div class="ev"><div class="dt"><small>${d.getMonth() + 1}월</small><b>${d.getDate()}</b></div><div class="tx"><b>${esc(e.title)}</b><span>${[e.time, e.place].filter(Boolean).map(esc).join(' · ') || ' '}</span></div></div>`;
 }
+// 숫자 올라가기: 화면에 보일 때 시작한다(예전에는 로딩 즉시 끝나 보이지 않았다).
 function countUp() {
-  $$('[data-count]').forEach((el) => {
-    const to = +el.dataset.count; let t0;
-    const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString(); if (k < 1) requestAnimationFrame(step); };
+  const run = (el) => {
+    const to = +el.dataset.count; const suf = el.dataset.suffix || ''; const plain = el.dataset.plain; let t0;
+    const fmt = (n) => (plain ? String(n) : n.toLocaleString()) + suf;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(to); return; }
+    el.classList.add('counting');
+    const step = (t) => { t0 ??= t; const k = Math.min(1, (t - t0) / 1800); el.textContent = fmt(Math.round(to * (1 - Math.pow(1 - k, 4)))); if (k < 1) requestAnimationFrame(step); else { el.classList.remove('counting'); el.classList.add('done'); } };
     requestAnimationFrame(step);
-  });
+  };
+  const io = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { io.unobserve(x.target); run(x.target); } }), { threshold: 0.4 });
+  $$('[data-count]').forEach((el) => { el.textContent = '0' + (el.dataset.suffix || ''); io.observe(el); });
 }
 
 // ---------- 국제라이온스 ----------
