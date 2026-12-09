@@ -9,3 +9,9 @@ data/images/
 
 tmp_*
 *.local.json
+
+data/files/
+data/update-*.sql
+data/upload-*.json
+data/upload-list.json
+data/image-map.json

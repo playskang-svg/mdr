@@ -68,6 +68,7 @@ async function render() {
       app.innerHTML = '<div class="loading">불러오는 중…</div>';
       window.scrollTo(0, 0);
       try { await fn(...m.slice(1)); } catch (e) { if (e.status === 401 && !store.user) return go('/login?next=' + encodeURIComponent(location.pathname + location.search), true); app.innerHTML = errorView(e); }
+      { const h1 = document.querySelector('#app h1'); const t = h1 && pathname !== '/' ? h1.textContent.replace(/\s+/g, ' ').trim() : ''; document.title = t ? t + ' | 광주 무드리 라이온스클럽' : '광주 무드리 라이온스클럽 | We Serve'; }
       observeReveal();
       return;
     }
@@ -298,8 +299,8 @@ route(/^\/about$/, async () => {
   ${(h.press || []).length ? `<section class="sec"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">In the News</span><h2>언론에 소개된 무드리</h2></div><a class="more" href="/board/press" data-link>전체 →</a></div>
     <div class="grid">${h.press.slice(0, 3).map((p) => `<a class="card reveal" href="/post/${p.id}" data-link><div class="th" style="background-image:url('${esc(thumb(p.cover))}')"></div><div class="bd"><span class="press-name">${esc(p.source_name || '')}</span><h3>${esc(p.title)}</h3><div class="meta">${fmtDate(p.created_at)}</div></div></a>`).join('')}</div></div></section>` : ''}
 
-  <section class="sec alt" id="contact"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">Contact</span><h2>오시는 길</h2><p>광주광역시 · 정확한 모임 장소는 공지사항과 연중일정에서 안내합니다.</p></div></div>
-    <iframe class="map reveal" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=place_id:ChIJf7QekoqLcTURHAps4k_7QXg&z=16&output=embed"></iframe></div></section>`;
+  <section class="sec alt" id="contact"><div class="wrap"><div class="sec-hd reveal"><div><span class="eyebrow dark">Contact</span><h2>오시는 길</h2><p>광주광역시 서구 금화로 488 · 정확한 모임 장소는 공지사항과 연중일정에서 안내합니다.</p></div></div>
+    <iframe class="map reveal" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=%EA%B4%91%EC%A3%BC%EA%B4%91%EC%97%AD%EC%8B%9C%20%EC%84%9C%EA%B5%AC%20%EA%B8%88%ED%99%94%EB%A1%9C%20488&z=16&output=embed"></iframe></div></section>`;
   $$('.about-nav a').forEach((a) => (a.onclick = (e) => { e.preventDefault(); document.querySelector(a.getAttribute('href'))?.scrollIntoView({ behavior: 'smooth' }); }));
 });
 
