@@ -413,3 +413,6 @@ button,input,select,textarea{font:inherit;color:inherit}
   .scroll-cue{display:none}
   .ft-bottom{flex-direction:column}
 }
+
+.brand img,.logo img{background:#fff;border-radius:50%;object-fit:contain;padding:2px}
+
