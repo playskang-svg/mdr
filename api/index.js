@@ -7,7 +7,9 @@ import {
   currentUser, requireUser, requireMember, requireAdmin, isMember, isAdmin,
 } from './auth.js';
 
+import { addExtraRoutes, listEvents } from './extra.js';
 const r = createRouter();
+addExtraRoutes(r); // 먼저 등록된 경로가 우선
 const clean = (s, n = 200) => String(s ?? '').trim().slice(0, n);
 
 // ---------- HTML 정제 (게시글 본문) ----------
@@ -74,23 +76,49 @@ r.add('GET', '/api/auth/profile', async (ctx) => {
 });
 
 // ---------- 게시판 ----------
+// 회원별 권한(board_perms)이 있으면 그것이 우선, 없으면 게시판 기본 설정
+async function permsOf(env, u) {
+  if (!u) return {};
+  const rows = await all(env, 'SELECT board, level FROM board_perms WHERE user_id=?', u.id);
+  return Object.fromEntries(rows.map((x) => [x.board, x.level]));
+}
+export function access(b, u, perms = {}) {
+  if (isAdmin(u)) return { read: true, write: true };
+  const lv = perms[b.slug];
+  const mem = isMember(u);
+  if (lv === 'none') return { read: false, write: false };
+  if (lv === 'read') return { read: true, write: false };
+  if (lv === 'write') return { read: true, write: mem };
+  return { read: b.read_level === 'public' || mem, write: mem && b.write_level === 'member' };
+}
 async function boardFor(ctx, slug, mode = 'read') {
   const b = await first(ctx.env, 'SELECT * FROM boards WHERE slug=?', slug);
   if (!b) fail(404, '없는 게시판입니다.', 'no_board');
   const u = await currentUser(ctx);
-  if (mode === 'read' && b.read_level === 'member' && !isMember(u)) fail(403, '회원 전용 게시판입니다. 로그인해 주세요.', 'member_only');
-  if (mode === 'write') {
-    if (!isMember(u)) fail(403, '승인된 회원만 글을 쓸 수 있습니다.', 'member_only');
-    if (b.write_level === 'admin' && !isAdmin(u)) fail(403, '관리자만 글을 쓸 수 있는 게시판입니다.', 'admin_only');
-  }
-  return { b, u };
+  const ac = access(b, u, await permsOf(ctx.env, u));
+  if (mode === 'read' && !ac.read) fail(u ? 403 : 401, u ? '이 게시판을 볼 권한이 없습니다. 사무국에 문의해 주세요.' : '회원 전용 게시판입니다. 로그인해 주세요.', 'member_only');
+  if (mode === 'write' && !ac.write) fail(u ? 403 : 401, u ? '이 게시판에 글을 쓸 권한이 없습니다.' : '로그인 후 글을 쓸 수 있습니다.', 'no_write');
+  return { b: { ...b, can_write: ac.write }, u };
 }
 r.add('GET', '/api/boards', async (ctx) => {
   const u = await currentUser(ctx);
+  const perms = await permsOf(ctx.env, u);
   const rows = await all(ctx.env, `SELECT b.*, (SELECT COUNT(*) FROM posts p WHERE p.board=b.slug) AS count FROM boards b ORDER BY sort_order`);
-  return rows.map((b) => ({ ...b, locked: b.read_level === 'member' && !isMember(u) }));
+  return rows.map((b) => { const ac = access(b, u, perms); return { ...b, locked: !ac.read, can_write: ac.write }; });
 });
-r.add('GET', '/api/boards/:slug/posts', async (ctx) => {
+r.add('GET', '/api/admin/users/:id/perms', async (ctx) => {
+  await requireAdmin(ctx);
+  return all(ctx.env, 'SELECT board, level FROM board_perms WHERE user_id=?', ctx.params.id);
+});
+r.add('PUT', '/api/admin/users/:id/perms', async (ctx) => {
+  await requireAdmin(ctx);
+  const b = await ctx.body();
+  await run(ctx.env, 'DELETE FROM board_perms WHERE user_id=?', ctx.params.id);
+  for (const [board, level] of Object.entries(b.perms || {})) {
+    if (['none', 'read', 'write'].includes(level)) await run(ctx.env, 'INSERT INTO board_perms (user_id,board,level) VALUES (?,?,?)', ctx.params.id, clean(board, 20), level);
+  }
+  return { ok: true };
+});r.add('GET', '/api/boards/:slug/posts', async (ctx) => {
   const { b } = await boardFor(ctx, ctx.params.slug);
   const page = Math.max(1, Number(ctx.query.page) || 1);
   const size = Math.min(48, Number(ctx.query.size) || (b.kind === 'list' ? 15 : 12));
@@ -213,13 +241,13 @@ r.add('DELETE', '/api/events/:id', async (ctx) => { await requireAdmin(ctx); awa
 // ---------- 회원 명부 (회원 전용) ----------
 r.add('GET', '/api/members', async (ctx) => {
   await requireMember(ctx);
-  return all(ctx.env, "SELECT name,position,phone FROM users WHERE status='active' AND name IS NOT NULL AND name<>'' AND role<>'owner' ORDER BY CASE WHEN position IS NULL OR position='' THEN 1 ELSE 0 END, name");
+  return all(ctx.env, "SELECT name,position,phone FROM users WHERE status='active' AND name IS NOT NULL AND name<>'' AND account<>'__admin' ORDER BY CASE WHEN position IS NULL OR position='' THEN 1 ELSE 0 END, name");
 });
 
 // ---------- 관리자 ----------
 r.add('GET', '/api/admin/users', async (ctx) => {
   await requireAdmin(ctx);
-  return all(ctx.env, 'SELECT id,account,email,name,phone,position,role,status,must_change_pw,legacy_uid,note,created_at,last_sign_in_at FROM users ORDER BY CASE status WHEN \'pending\' THEN 0 WHEN \'active\' THEN 1 ELSE 2 END, created_at DESC');
+  return all(ctx.env, 'SELECT id,account,email,name,phone,position,role,status,must_change_pw,legacy_uid,note,provider,avatar,created_at,last_sign_in_at FROM users WHERE account<>\'__admin\' ORDER BY CASE status WHEN \'pending\' THEN 0 WHEN \'active\' THEN 1 ELSE 2 END, created_at DESC');
 });
 r.add('PUT', '/api/admin/users/:id', async (ctx) => {
   const me = await requireAdmin(ctx);
@@ -233,6 +261,16 @@ r.add('PUT', '/api/admin/users/:id', async (ctx) => {
     b.name !== undefined ? clean(b.name, 30) : u.name, b.phone !== undefined ? clean(b.phone, 30) : u.phone,
     b.email !== undefined ? clean(b.email, 120) : u.email, b.position !== undefined ? clean(b.position, 30) : u.position,
     role, status, b.note !== undefined ? clean(b.note, 300) : u.note, u.id);
+  if (b.account && b.account !== u.account) {
+    const acc = clean(b.account, 40);
+    if (!/^[A-Za-z0-9_.@-]{3,40}$/.test(acc)) fail(400, '아이디는 영문·숫자 3자 이상으로 입력해 주세요.', 'bad_account');
+    if (await first(ctx.env, 'SELECT id FROM users WHERE account=? AND id<>?', acc, u.id)) fail(409, '이미 쓰는 아이디입니다.', 'dup');
+    await run(ctx.env, 'UPDATE users SET account=? WHERE id=?', acc, u.id);
+  }
+  if (b.password) {
+    if (String(b.password).length < 4) fail(400, '비밀번호는 4자 이상으로 정해 주세요.', 'weak_pw');
+    await run(ctx.env, 'UPDATE users SET password_hash=?, must_change_pw=0 WHERE id=?', await hashPassword(ctx.env, String(b.password)), u.id);
+  }
   if (b.reset_password) {
     await run(ctx.env, 'UPDATE users SET password_hash=?, must_change_pw=1 WHERE id=?', await hashPassword(ctx.env, u.account), u.id);
   }
@@ -243,8 +281,8 @@ r.add('PUT', '/api/admin/users/:id', async (ctx) => {
 r.add('PUT', '/api/admin/boards/:slug', async (ctx) => {
   await requireAdmin(ctx);
   const b = await ctx.body();
-  await run(ctx.env, 'UPDATE boards SET name=COALESCE(?,name), description=COALESCE(?,description), read_level=COALESCE(?,read_level), write_level=COALESCE(?,write_level) WHERE slug=?',
-    b.name || null, b.description ?? null, ['public', 'member'].includes(b.read_level) ? b.read_level : null, ['member', 'admin'].includes(b.write_level) ? b.write_level : null, ctx.params.slug);
+  await run(ctx.env, 'UPDATE boards SET name=COALESCE(?,name), description=COALESCE(?,description), read_level=COALESCE(?,read_level), write_level=COALESCE(?,write_level), kind=COALESCE(?,kind), sort_order=COALESCE(?,sort_order) WHERE slug=?',
+    b.name || null, b.description ?? null, ['public', 'member'].includes(b.read_level) ? b.read_level : null, ['member', 'admin'].includes(b.write_level) ? b.write_level : null, ['list', 'gallery', 'news'].includes(b.kind) ? b.kind : null, Number.isFinite(Number(b.sort_order)) && b.sort_order !== '' && b.sort_order !== undefined ? Number(b.sort_order) : null, ctx.params.slug);
   return { ok: true };
 });
 
@@ -267,8 +305,8 @@ r.add('GET', '/api/home', async (ctx) => {
     all(ctx.env, "SELECT id,title,created_at,pinned FROM posts WHERE board='notice' ORDER BY pinned DESC, created_at DESC LIMIT 8"),
     all(ctx.env, "SELECT id,title,cover,created_at,board FROM posts WHERE board IN ('gallery','event') AND cover IS NOT NULL ORDER BY created_at DESC LIMIT 12"),
     all(ctx.env, "SELECT id,title,excerpt,cover,source_name,source_url,created_at FROM posts WHERE board='press' ORDER BY created_at DESC LIMIT 6"),
-    all(ctx.env, 'SELECT * FROM events WHERE COALESCE(end_date,start_date)>=? ORDER BY start_date LIMIT 5', today),
-    first(ctx.env, "SELECT (SELECT COUNT(*) FROM users WHERE status='active' AND name IS NOT NULL AND name<>'') AS members, (SELECT COUNT(*) FROM posts WHERE board IN ('gallery','event')) AS activities, (SELECT COUNT(*) FROM post_files WHERE kind='image') AS photos"),
+    listEvents(ctx.env, today, new Date(Date.now() + 9 * 36e5 + 400 * 864e5).toISOString().slice(0, 10)).then((x) => x.slice(0, 6)),
+    first(ctx.env, "SELECT (SELECT COUNT(*) FROM users WHERE status='active' AND name IS NOT NULL AND name<>'' AND account<>'__admin') AS members, (SELECT COUNT(*) FROM posts WHERE board IN ('gallery','event')) AS activities, (SELECT COUNT(*) FROM post_files WHERE kind='image') AS photos"),
   ]);
   return { latest, notice, gallery, press, events, stats };
 });

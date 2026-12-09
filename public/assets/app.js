@@ -67,7 +67,7 @@ async function render() {
     if (m) {
       app.innerHTML = '<div class="loading">불러오는 중…</div>';
       window.scrollTo(0, 0);
-      try { await fn(...m.slice(1)); } catch (e) { app.innerHTML = errorView(e); }
+      try { await fn(...m.slice(1)); } catch (e) { if (e.status === 401 && !store.user) return go('/login?next=' + encodeURIComponent(location.pathname + location.search), true); app.innerHTML = errorView(e); }
       observeReveal();
       return;
     }
@@ -324,7 +324,7 @@ route(/^\/board\/([a-z]+)$/, async (slug) => {
   try { data = await api(`/api/boards/${slug}/posts?page=${page}&q=${encodeURIComponent(q)}`); }
   catch (e) { if (e.status === 403) { app.innerHTML = head + `<section class="page wrap">${boardTabs(list, slug) || '<div style="height:40px"></div>'}` + errorView(e).split('<section class="page wrap">')[1]; return; } throw e; }
   const b = data.board;
-  const canWrite = isMember() && (b.write_level === 'member' || isAdmin());
+  const canWrite = !!b.can_write;
   const pages = Math.max(1, Math.ceil(data.total / data.size));
   const body = b.kind === 'list' ? `
     <table class="tbl"><thead><tr><th class="n">번호</th><th>제목</th><th class="d">작성일</th><th class="v">조회</th></tr></thead><tbody>
@@ -339,7 +339,7 @@ route(/^\/board\/([a-z]+)$/, async (slug) => {
   app.innerHTML = head + `<section class="page wrap">${boardTabs(list, slug) || '<div style="height:40px"></div>'}
     <div class="toolbar"><span class="total">전체 <b>${data.total}</b>건</span>
       <div class="search"><form id="sf" class="search"><input name="q" value="${esc(q)}" placeholder="제목·내용 검색"><button class="btn btn-ghost btn-sm" style="height:46px">검색</button></form>
-      ${canWrite ? `<a class="btn btn-blue btn-sm" style="height:46px" href="/write/${slug}" data-link>글쓰기</a>` : ''}</div></div>
+      ${canWrite ? `<a class="btn btn-blue btn-sm" style="height:46px" href="/write/${slug}" data-link>✏️ 글쓰기</a>` : !store.user ? `<a class="btn btn-ghost btn-sm" style="height:46px" href="/login?next=/board/${slug}" data-link>로그인 후 글쓰기</a>` : ''}</div></div>
     ${body}
     <div class="pager">${Array.from({ length: pages }, (_, i) => `<a href="/board/${slug}?page=${i + 1}${q ? '&q=' + encodeURIComponent(q) : ''}" data-link class="${i + 1 === page ? 'on' : ''}">${i + 1}</a>`).join('')}</div>
   </section>`;
@@ -518,15 +518,27 @@ route(/^\/schedule$/, async () => {
 });
 
 // ---------- 회원 ----------
+const SOCIAL_ICON = {
+  kakao: '<svg width="20" height="20" viewBox="0 0 24 24"><path fill="#191919" d="M12 3C6.48 3 2 6.5 2 10.8c0 2.78 1.86 5.22 4.66 6.6l-1.18 4.3c-.1.38.33.68.66.46l5.1-3.38c.25.02.5.03.76.03 5.52 0 10-3.5 10-7.81S17.52 3 12 3z"/></svg>',
+  google: '<svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>',
+};
+const socialButtons = (next, verb = '로그인') => `<div class="social">
+  <div class="or"><span>또는 간편 ${verb}</span></div>
+  <a class="sbtn kakao" href="/api/auth/oauth/kakao?next=${encodeURIComponent(next)}">${SOCIAL_ICON.kakao}카카오로 ${verb}</a>
+  <a class="sbtn google" href="/api/auth/oauth/google?next=${encodeURIComponent(next)}">${SOCIAL_ICON.google}구글로 ${verb}</a>
+  <p class="hint" style="text-align:center">카카오·구글로 처음 들어오시면 <b>가입 신청</b>으로 접수되고, 사무국 승인 후 회원 메뉴가 열립니다.</p></div>`;
+
 route(/^\/login$/, async () => {
-  const next = new URLSearchParams(location.search).get('next') || '/';
+  const qs = new URLSearchParams(location.search);
+  const next = qs.get('next') || '/';
   app.innerHTML = subhero('Member Login', '회원 로그인') + `<section class="page wrap"><div style="height:50px"></div>
-  <form class="form" id="lf"><h2>반갑습니다 🦁</h2><p class="sub">무드리 회원 아이디로 로그인해 주세요.</p>
+  <form class="form" id="lf"><h2>반갑습니다 🦁</h2><p class="sub">무드리 회원 아이디로 로그인하거나, 카카오·구글로 들어오세요.</p>
     <div class="fld"><label>아이디</label><input name="account" autocomplete="username" required></div>
     <div class="fld"><label>비밀번호</label><input name="password" type="password" autocomplete="current-password" required>
       <div class="hint">기존 홈페이지에서 옮겨온 회원의 첫 비밀번호는 <b>아이디와 같습니다</b>. 로그인 후 바로 바꿔 주세요.</div></div>
-    <div class="err" id="lerr"></div>
+    <div class="err" id="lerr">${esc(qs.get('err') || '')}</div>
     <button class="btn btn-blue" style="width:100%">로그인</button>
+    ${socialButtons(next)}
     <p style="text-align:center;margin-top:18px;color:var(--mute)">아직 회원이 아니신가요? <a href="/signup" data-link style="color:var(--blue);font-weight:700">회원가입</a></p>
   </form></section>`;
   $('#lf').onsubmit = async (e) => {
@@ -539,9 +551,31 @@ route(/^\/login$/, async () => {
     } catch (er) { $('#lerr').textContent = er.message; }
   };
 });
+// 카카오·구글 로그인 후 돌아오는 곳
+route(/^\/oauth$/, async () => {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const token = h.get('token');
+  const next = h.get('next') || '/';
+  history.replaceState(null, '', '/oauth');
+  if (!token) return go('/login', true);
+  store.token = token; boardsCache = null;
+  await loadMe(); renderUser();
+  if (store.user?.status === 'pending') {
+    app.innerHTML = subhero('Welcome', '가입 신청이 접수되었습니다') + `<section class="page wrap"><div class="locked">
+      <b>${esc(store.user.name || '')}님, 반갑습니다.</b><p>사무국에서 승인하면 회원 전용 게시판과 회원 명부를 이용할 수 있습니다.<br>승인 전에도 공개 게시판과 소식은 자유롭게 보실 수 있습니다.</p>
+      <a class="btn btn-blue" href="/" data-link>홈으로</a></div></section>`;
+    return;
+  }
+  toast(`${store.user?.name || ''}님 환영합니다.`);
+  go(next.startsWith('/') ? next : '/', true);
+});
 route(/^\/signup$/, async () => {
   app.innerHTML = subhero('Join Us', '회원가입') + `<section class="page wrap"><div style="height:50px"></div>
   <form class="form" id="sgf"><h2>함께 봉사해요</h2><p class="sub">가입 신청 후 관리자가 승인하면 회원 메뉴가 열립니다.</p>
+    <div class="social top">
+      <a class="sbtn kakao" href="/api/auth/oauth/kakao?next=/">${SOCIAL_ICON.kakao}카카오로 3초 가입 신청</a>
+      <a class="sbtn google" href="/api/auth/oauth/google?next=/">${SOCIAL_ICON.google}구글로 가입 신청</a>
+      <div class="or"><span>또는 아이디 만들기</span></div></div>
     <div class="fld"><label>아이디</label><input name="account" required minlength="3" maxlength="40" placeholder="영문·숫자 3자 이상"></div>
     <div class="row"><div class="fld"><label>비밀번호</label><input name="password" type="password" required minlength="6"></div><div class="fld"><label>비밀번호 확인</label><input name="password2" type="password" required minlength="6"></div></div>
     <div class="row"><div class="fld"><label>이름</label><input name="name" required></div><div class="fld"><label>연락처</label><input name="phone" placeholder="010-0000-0000"></div></div>
@@ -585,6 +619,7 @@ route(/^\/mypage$/, async () => {
   $('#pf').onsubmit = async (e) => { e.preventDefault(); const b = Object.fromEntries(new FormData(e.target)); b.event_alarm = !!e.target.event_alarm.checked; await api('/api/auth/profile', { method: 'POST', body: b }); await loadMe(); renderUser(); toast('저장했습니다.'); };
 });
 route(/^\/members$/, async () => {
+  if (!store.user) return go('/login?next=/members', true);
   const list = await api('/api/members');
   const b = await boards();
   app.innerHTML = subhero('Members Only', '회원전용', '무드리 가족 명부와 회원 전용 게시판입니다.') + `<section class="page wrap"><div class="tabs">
@@ -595,37 +630,151 @@ route(/^\/members$/, async () => {
 });
 
 // ---------- 관리자 ----------
+// 관리자 비밀번호만 알면 누구나 입장(게이트). 입장하면 '관리자' 세션이 생긴다.
+function adminGate() {
+  app.innerHTML = subhero('Admin', '관리자 페이지') + `<section class="page wrap"><div style="height:50px"></div>
+  <form class="form" id="gf" style="max-width:440px"><h2>관리자 입장 🔐</h2><p class="sub">관리자 비밀번호를 입력해 주세요.</p>
+    <div class="fld"><label>관리자 비밀번호</label><input name="password" type="password" autocomplete="off" required autofocus></div>
+    <div class="err" id="gerr"></div><button class="btn btn-blue" style="width:100%">들어가기</button></form></section>`;
+  $('#gf').onsubmit = async (e) => {
+    e.preventDefault();
+    try { const r = await api('/api/admin/gate', { method: 'POST', body: { password: e.target.password.value } }); store.token = r.token; store.user = r.user; boardsCache = null; renderUser(); go('/admin', true); }
+    catch (er) { $('#gerr').textContent = er.message; }
+  };
+}
+const ST = { pending: '승인대기', active: '정상', suspended: '중지' };
+const PROV = { google: '구글', kakao: '카카오' };
 route(/^\/admin$/, async () => {
-  if (!isAdmin()) throw Object.assign(new Error('관리자만 들어올 수 있습니다.'), { status: 403 });
-  const users = await api('/api/admin/users');
+  if (!isAdmin()) return adminGate();
+  const qs = new URLSearchParams(location.search);
+  const tab = qs.get('tab') || 'users';
+  if (qs.get('gcal') === 'ok') toast('구글 캘린더를 연결했습니다.');
+  if (qs.get('gcal') === 'norefresh') toast('연결 권한을 받지 못했습니다. 다시 눌러 주세요.');
+  const TABS = [['users', '회원 관리'], ['boards', '게시판 관리'], ['posts', '글 관리'], ['calendar', '일정·구글캘린더'], ['settings', '설정']];
+  app.innerHTML = subhero('Admin', '관리자', '회원·게시판·글·일정을 한곳에서 관리합니다.') + `<section class="page wrap"><div style="height:30px"></div>
+    <div class="tabs adm-tabs">${TABS.map(([k, v]) => `<a href="/admin?tab=${k}" data-link class="${k === tab ? 'on' : ''}">${v}</a>`).join('')}</div>
+    <div id="adm"></div></section>`;
+  const el = $('#adm');
   const bl = await api('/api/boards');
-  const st = { pending: '승인대기', active: '정상', suspended: '중지' };
-  app.innerHTML = subhero('Admin', '관리자', '회원 승인·권한·게시판 공개 범위를 관리합니다.') + `<section class="page wrap"><div style="height:40px"></div>
-  <div class="toolbar"><h2 style="font-size:24px">회원 관리 <small style="color:var(--mute);font-size:15px">총 ${users.length}명 · 승인대기 ${users.filter((u) => u.status === 'pending').length}명</small></h2>
-    <input id="uq" placeholder="이름·아이디 검색" style="height:44px;border:1px solid var(--line);border-radius:999px;padding:0 16px"></div>
-  <div class="scroll-x"><table class="admin-tbl"><thead><tr><th>아이디</th><th>이름</th><th>직책</th><th>연락처</th><th>상태</th><th>권한</th><th>가입일</th><th>최근 로그인</th><th></th></tr></thead><tbody>
-  ${users.map((u) => `<tr data-u="${u.id}" data-s="${esc((u.account + ' ' + (u.name || '')).toLowerCase())}">
-    <td><b>${esc(u.account)}</b>${u.must_change_pw ? '<br><small style="color:var(--mute)">첫 비번 미변경</small>' : ''}</td>
-    <td><input name="name" value="${esc(u.name || '')}"></td><td><input name="position" value="${esc(u.position || '')}" placeholder="회장/총무…"></td>
-    <td><input name="phone" value="${esc(u.phone || '')}"></td>
-    <td><select name="status">${Object.entries(st).map(([k, v]) => `<option value="${k}" ${u.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-    <td><select name="role"><option value="member" ${u.role === 'member' ? 'selected' : ''}>회원</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>관리자</option></select></td>
-    <td>${fmtDate(u.created_at)}</td><td>${fmtDate(u.last_sign_in_at) || '-'}</td>
-    <td style="white-space:nowrap"><button class="btn btn-blue btn-sm" data-save>저장</button> <button class="btn btn-ghost btn-sm" data-reset title="비밀번호를 아이디로 초기화">비번초기화</button></td></tr>`).join('')}
-  </tbody></table></div>
-  <h2 style="font-size:24px;margin:50px 0 16px">게시판 공개 범위</h2>
-  <div class="scroll-x"><table class="admin-tbl"><thead><tr><th>게시판</th><th>글 수</th><th>읽기</th><th>쓰기</th><th></th></tr></thead><tbody>
-  ${bl.map((b) => `<tr data-b="${b.slug}"><td><b>${esc(b.name)}</b></td><td>${b.count}</td>
-    <td><select name="read_level"><option value="public" ${b.read_level === 'public' ? 'selected' : ''}>누구나</option><option value="member" ${b.read_level === 'member' ? 'selected' : ''}>회원만</option></select></td>
-    <td><select name="write_level"><option value="member" ${b.write_level === 'member' ? 'selected' : ''}>회원</option><option value="admin" ${b.write_level === 'admin' ? 'selected' : ''}>관리자만</option></select></td>
-    <td><button class="btn btn-blue btn-sm" data-bsave>저장</button></td></tr>`).join('')}</tbody></table></div>
-  </section>`;
-  $('#uq').oninput = (e) => $$('tr[data-u]').forEach((tr) => (tr.style.display = tr.dataset.s.includes(e.target.value.toLowerCase()) ? '' : 'none'));
-  const collect = (tr) => Object.fromEntries($$('input,select', tr).map((x) => [x.name, x.value]));
-  $$('[data-save]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); try { await api('/api/admin/users/' + tr.dataset.u, { method: 'PUT', body: collect(tr) }); toast('저장했습니다.'); } catch (e) { toast(e.message); } }));
-  $$('[data-reset]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); if (!confirm('비밀번호를 아이디와 같게 초기화할까요?')) return; await api('/api/admin/users/' + tr.dataset.u, { method: 'PUT', body: { ...collect(tr), reset_password: true } }); toast('초기화했습니다. 첫 로그인 때 변경을 안내합니다.'); }));
-  $$('[data-bsave]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); await api('/api/admin/boards/' + tr.dataset.b, { method: 'PUT', body: collect(tr) }); boardsCache = null; toast('저장했습니다.'); }));
+
+  if (tab === 'users') {
+    const users = await api('/api/admin/users');
+    const pend = users.filter((u) => u.status === 'pending');
+    el.innerHTML = `
+    ${pend.length ? `<div class="panel pend"><h3>승인 대기 ${pend.length}명</h3>${pend.map((u) => `<div class="pend-row" data-u="${u.id}">
+      ${u.avatar ? `<img src="${esc(u.avatar)}" alt="">` : '<span class="av">🦁</span>'}<div><b>${esc(u.name || u.account)}</b><small>${u.provider ? PROV[u.provider] + ' 가입' : '아이디 가입 · ' + esc(u.account)} · ${esc(u.email || u.phone || '')} · ${fmtDate(u.created_at)}</small></div>
+      <button class="btn btn-blue btn-sm" data-approve>승인</button><button class="btn btn-ghost btn-sm" data-reject>거절(삭제)</button></div>`).join('')}</div>` : ''}
+    <div class="toolbar"><h2 style="font-size:24px">회원 <small style="color:var(--mute);font-size:15px">총 ${users.length}명</small></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="uq" placeholder="이름·아이디 검색" class="adm-search"><button class="btn btn-gold btn-sm" id="addU" style="height:44px">+ 회원 추가</button></div></div>
+    <div class="scroll-x"><table class="admin-tbl"><thead><tr><th>아이디</th><th>이름</th><th>직책</th><th>연락처</th><th>이메일</th><th>상태</th><th>권한</th><th>새 비밀번호</th><th>최근 로그인</th><th></th></tr></thead><tbody>
+    ${users.map((u) => `<tr data-u="${u.id}" data-s="${esc((u.account + ' ' + (u.name || '') + ' ' + (u.phone || '')).toLowerCase())}">
+      <td><input name="account" value="${esc(u.account)}" style="min-width:110px">${u.provider ? `<br><small class="pv ${u.provider}">${PROV[u.provider]}</small>` : ''}${u.must_change_pw ? '<br><small style="color:var(--mute)">첫 비번 미변경</small>' : ''}</td>
+      <td><input name="name" value="${esc(u.name || '')}"></td><td><input name="position" value="${esc(u.position || '')}" placeholder="회장/총무…"></td>
+      <td><input name="phone" value="${esc(u.phone || '')}"></td><td><input name="email" value="${esc(u.email || '')}"></td>
+      <td><select name="status">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${u.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td><select name="role"><option value="member" ${u.role === 'member' ? 'selected' : ''}>회원</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>관리자</option></select></td>
+      <td><input name="password" type="text" placeholder="바꿀 때만" autocomplete="off" style="width:110px"></td>
+      <td>${fmtDate(u.last_sign_in_at) || '-'}</td>
+      <td style="white-space:nowrap"><button class="btn btn-blue btn-sm" data-save>저장</button> <button class="btn btn-ghost btn-sm" data-perm>게시판 권한</button> <button class="btn btn-danger btn-sm" data-del>삭제</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+    $('#uq').oninput = (e) => $$('tr[data-u]').forEach((tr) => (tr.style.display = tr.dataset.s.includes(e.target.value.toLowerCase()) ? '' : 'none'));
+    const collect = (tr) => Object.fromEntries($$('input,select', tr).map((x) => [x.name, x.value]));
+    $$('[data-save]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); try { await api('/api/admin/users/' + tr.dataset.u, { method: 'PUT', body: collect(tr) }); toast('저장했습니다.'); $('input[name=password]', tr).value = ''; } catch (e) { toast(e.message); } }));
+    $$('[data-del]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); if (!confirm(`${$('input[name=name]', tr).value || $('input[name=account]', tr).value} 회원을 삭제할까요? 되돌릴 수 없습니다.`)) return; try { await api('/api/admin/users/' + tr.dataset.u, { method: 'DELETE' }); tr.remove(); toast('삭제했습니다.'); } catch (e) { toast(e.message); } }));
+    $$('[data-approve]').forEach((bt) => (bt.onclick = async () => { const id = bt.closest('[data-u]').dataset.u; await api('/api/admin/users/' + id, { method: 'PUT', body: { status: 'active' } }); toast('승인했습니다. 이제 회원 메뉴를 쓸 수 있습니다.'); render(); }));
+    $$('[data-reject]').forEach((bt) => (bt.onclick = async () => { if (!confirm('가입 신청을 거절하고 삭제할까요?')) return; await api('/api/admin/users/' + bt.closest('[data-u]').dataset.u, { method: 'DELETE' }); render(); }));
+    $$('[data-perm]').forEach((bt) => (bt.onclick = () => permDialog(bt.closest('tr').dataset.u, $('input[name=name]', bt.closest('tr')).value, bl)));
+    $('#addU').onclick = () => {
+      const dlg = document.createElement('div'); dlg.className = 'lb';
+      dlg.innerHTML = `<form class="form" style="width:min(520px,94vw)"><h2>회원 추가</h2><p class="sub">가입 신청 없이 바로 로그인할 수 있는 계정을 만듭니다.</p>
+        <div class="row"><div class="fld"><label>아이디</label><input name="account" required minlength="3"></div><div class="fld"><label>비밀번호</label><input name="password" placeholder="비우면 아이디와 같게"></div></div>
+        <div class="row"><div class="fld"><label>이름</label><input name="name" required></div><div class="fld"><label>직책</label><input name="position"></div></div>
+        <div class="row"><div class="fld"><label>연락처</label><input name="phone"></div><div class="fld"><label>이메일</label><input name="email" type="email"></div></div>
+        <div class="row"><div class="fld"><label>권한</label><select name="role"><option value="member">회원</option><option value="admin">관리자</option></select></div><div class="fld"><label>상태</label><select name="status"><option value="active">정상</option><option value="pending">승인대기</option></select></div></div>
+        <div class="err"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" data-x>닫기</button><button class="btn btn-blue btn-sm">추가</button></div></form>`;
+      document.body.appendChild(dlg);
+      $('[data-x]', dlg).onclick = () => dlg.remove();
+      $('form', dlg).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/admin/users', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); dlg.remove(); toast('회원을 추가했습니다.'); render(); } catch (er) { $('.err', dlg).textContent = er.message; } };
+    };
+  }
+
+  if (tab === 'boards') {
+    el.innerHTML = `<div class="toolbar"><h2 style="font-size:24px">게시판 <small style="color:var(--mute);font-size:15px">${bl.length}개</small></h2><button class="btn btn-gold btn-sm" id="addB" style="height:44px">+ 게시판 추가</button></div>
+    <p class="hint2" style="margin-bottom:14px">기본 공개 범위입니다. 특정 회원만 다르게 하려면 회원 관리 → <b>게시판 권한</b>에서 정합니다.</p>
+    <div class="scroll-x"><table class="admin-tbl"><thead><tr><th>주소</th><th>이름</th><th>설명</th><th>형태</th><th>읽기</th><th>쓰기</th><th>순서</th><th>글</th><th></th></tr></thead><tbody>
+    ${bl.map((b) => `<tr data-b="${b.slug}"><td><a href="/board/${b.slug}" data-link style="color:var(--blue);font-weight:700">/${b.slug}</a></td>
+      <td><input name="name" value="${esc(b.name)}"></td><td><input name="description" value="${esc(b.description || '')}" style="min-width:200px"></td>
+      <td><select name="kind">${[['list', '목록'], ['gallery', '사진'], ['news', '기사']].map(([k, v]) => `<option value="${k}" ${b.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td><select name="read_level"><option value="public" ${b.read_level === 'public' ? 'selected' : ''}>누구나</option><option value="member" ${b.read_level === 'member' ? 'selected' : ''}>회원만</option></select></td>
+      <td><select name="write_level"><option value="member" ${b.write_level === 'member' ? 'selected' : ''}>회원</option><option value="admin" ${b.write_level === 'admin' ? 'selected' : ''}>관리자만</option></select></td>
+      <td><input name="sort_order" type="number" value="${b.sort_order}" style="width:70px"></td><td>${b.count}</td>
+      <td style="white-space:nowrap"><button class="btn btn-blue btn-sm" data-bsave>저장</button> <button class="btn btn-danger btn-sm" data-bdel>삭제</button></td></tr>`).join('')}</tbody></table></div>`;
+    const collect = (tr) => Object.fromEntries($$('input,select', tr).map((x) => [x.name, x.value]));
+    $$('[data-bsave]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); try { await api('/api/admin/boards/' + tr.dataset.b, { method: 'PUT', body: collect(tr) }); boardsCache = null; toast('저장했습니다.'); } catch (e) { toast(e.message); } }));
+    $$('[data-bdel]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); if (!confirm('게시판을 삭제할까요? (글이 없는 게시판만 지울 수 있습니다)')) return; try { await api('/api/admin/boards/' + tr.dataset.b, { method: 'DELETE' }); boardsCache = null; tr.remove(); toast('삭제했습니다.'); } catch (e) { toast(e.message); } }));
+    $('#addB').onclick = () => {
+      const dlg = document.createElement('div'); dlg.className = 'lb';
+      dlg.innerHTML = `<form class="form" style="width:min(520px,94vw)"><h2>게시판 추가</h2><div class="sub"></div>
+        <div class="row"><div class="fld"><label>주소(영문)</label><input name="slug" required pattern="[a-z]{2,20}" placeholder="예: youth"></div><div class="fld"><label>이름</label><input name="name" required></div></div>
+        <div class="fld"><label>설명</label><input name="description"></div>
+        <div class="row"><div class="fld"><label>형태</label><select name="kind"><option value="list">목록</option><option value="gallery">사진</option><option value="news">기사</option></select></div><div class="fld"><label>순서</label><input name="sort_order" type="number" value="100"></div></div>
+        <div class="row"><div class="fld"><label>읽기</label><select name="read_level"><option value="public">누구나</option><option value="member">회원만</option></select></div><div class="fld"><label>쓰기</label><select name="write_level"><option value="member">회원</option><option value="admin">관리자만</option></select></div></div>
+        <div class="err"></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn btn-ghost btn-sm" data-x>닫기</button><button class="btn btn-blue btn-sm">추가</button></div></form>`;
+      document.body.appendChild(dlg);
+      $('[data-x]', dlg).onclick = () => dlg.remove();
+      $('form', dlg).onsubmit = async (e) => { e.preventDefault(); try { await api('/api/admin/boards', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); dlg.remove(); boardsCache = null; toast('게시판을 만들었습니다.'); render(); } catch (er) { $('.err', dlg).textContent = er.message; } };
+    };
+  }
+
+  if (tab === 'posts') {
+    const board = qs.get('board') || '', q = qs.get('q') || '';
+    const posts = await api(`/api/admin/posts?board=${encodeURIComponent(board)}&q=${encodeURIComponent(q)}`);
+    el.innerHTML = `<form class="toolbar" id="pf"><h2 style="font-size:24px">글 <small style="color:var(--mute);font-size:15px">${posts.length}개</small></h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select name="board" class="adm-search"><option value="">전체 게시판</option>${bl.map((b) => `<option value="${b.slug}" ${board === b.slug ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+      <input name="q" value="${esc(q)}" placeholder="제목 검색" class="adm-search"><button class="btn btn-blue btn-sm" style="height:44px">찾기</button>
+      <a class="btn btn-gold btn-sm" style="height:44px" href="/write/${board || 'notice'}" data-link>+ 글쓰기</a></div></form>
+    <div class="scroll-x"><table class="admin-tbl"><thead><tr><th>게시판</th><th>제목</th><th>작성자</th><th>조회</th><th>날짜</th><th>상단고정</th><th></th></tr></thead><tbody>
+    ${posts.map((p) => `<tr data-p="${p.id}"><td><select name="board">${bl.map((b) => `<option value="${b.slug}" ${p.board === b.slug ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></td>
+      <td><a href="/post/${p.id}" data-link style="font-weight:600">${esc(p.title)}</a></td><td>${esc(p.author_name || '')}</td><td>${p.views}</td><td>${fmtDate(p.created_at)}</td>
+      <td><input type="checkbox" name="pinned" ${p.pinned ? 'checked' : ''}></td>
+      <td style="white-space:nowrap"><button class="btn btn-blue btn-sm" data-psave>저장</button> <a class="btn btn-ghost btn-sm" href="/edit/${p.id}" data-link>수정</a> <button class="btn btn-danger btn-sm" data-pdel>삭제</button></td></tr>`).join('')}</tbody></table></div>`;
+    $('#pf').onsubmit = (e) => { e.preventDefault(); const f = e.target; go(`/admin?tab=posts&board=${f.board.value}&q=${encodeURIComponent(f.q.value)}`); };
+    $$('[data-psave]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); await api('/api/admin/posts/' + tr.dataset.p, { method: 'PUT', body: { board: $('select', tr).value, pinned: $('input[name=pinned]', tr).checked } }); toast('저장했습니다.'); }));
+    $$('[data-pdel]').forEach((bt) => (bt.onclick = async () => { const tr = bt.closest('tr'); if (!confirm('글을 삭제할까요?')) return; await api('/api/posts/' + tr.dataset.p, { method: 'DELETE' }); tr.remove(); toast('삭제했습니다.'); }));
+  }
+
+  if (tab === 'calendar') {
+    const g = await api('/api/admin/gcal');
+    el.innerHTML = `<div class="two">
+      <div class="panel"><h3>구글 캘린더 연동</h3>
+        <p style="margin:10px 0 18px;color:var(--ink2)">${g.connected ? `✅ <b>${esc(g.email || '')}</b> 캘린더와 연결되어 있습니다.<br>사이트에서 올린 일정은 구글 캘린더에, 구글 캘린더(휴대폰)에 넣은 일정은 사이트 연중일정에 바로 보입니다.` : '아직 연결되지 않았습니다. 무드리 구글 계정(kwangjumdr@gmail.com)으로 연결하면 휴대폰 구글 캘린더와 연중일정이 하나로 움직입니다.'}</p>
+        <button class="btn btn-blue" id="gcon">${g.connected ? '다시 연결' : '구글 캘린더 연결하기'}</button> ${g.connected ? '<button class="btn btn-ghost" id="gdis">연결 끊기</button>' : ''}</div>
+      <div class="panel"><h3>일정 관리</h3><p style="margin:10px 0 18px;color:var(--ink2)">연중일정 화면에서 날짜를 눌러 일정을 추가·수정·삭제할 수 있습니다.</p><a class="btn btn-gold" href="/schedule" data-link>연중일정 열기</a></div></div>`;
+    $('#gcon').onclick = async () => { const r = await api('/api/admin/gcal/start', { method: 'POST' }); location.href = r.url; };
+    if ($('#gdis')) $('#gdis').onclick = async () => { if (!confirm('구글 캘린더 연결을 끊을까요?')) return; await api('/api/admin/gcal/disconnect', { method: 'POST' }); render(); };
+  }
+
+  if (tab === 'settings') {
+    el.innerHTML = `<div class="two"><form class="form" id="gpf" style="margin:0"><h2>관리자 비밀번호 변경</h2><p class="sub">/admin 입장 비밀번호입니다. 바꾸면 기존 비밀번호로는 들어올 수 없습니다.</p>
+      <div class="fld"><label>새 관리자 비밀번호</label><input name="password" required minlength="4" autocomplete="off"></div><button class="btn btn-blue" style="width:100%">변경</button></form>
+      <div class="panel"><h3>관리자 나가기</h3><p style="margin:10px 0 18px;color:var(--ink2)">공용 PC라면 작업 후 꼭 나가기를 눌러 주세요.</p><button class="btn btn-ghost" id="aout">관리자 나가기</button></div></div>`;
+    $('#gpf').onsubmit = async (e) => { e.preventDefault(); try { await api('/api/admin/gate-password', { method: 'POST', body: { password: e.target.password.value } }); toast('관리자 비밀번호를 바꿨습니다.'); e.target.reset(); } catch (er) { toast(er.message); } };
+    $('#aout').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} store.token = ''; store.user = null; renderUser(); go('/'); };
+  }
 });
+async function permDialog(uid, name, bl) {
+  const cur = Object.fromEntries((await api(`/api/admin/users/${uid}/perms`)).map((x) => [x.board, x.level]));
+  const dlg = document.createElement('div'); dlg.className = 'lb';
+  const opt = (slug, v, label) => `<option value="${v}" ${(cur[slug] || '') === v ? 'selected' : ''}>${label}</option>`;
+  dlg.innerHTML = `<form class="form" style="width:min(560px,94vw);max-height:90vh;overflow:auto"><h2>게시판 권한 · ${esc(name || '')}</h2>
+    <p class="sub">'기본값'은 게시판 설정을 따릅니다. 이 회원만 다르게 하려면 바꿔 주세요.</p>
+    ${bl.map((b) => `<div class="perm-row"><div><b>${esc(b.name)}</b><small>기본: 읽기 ${b.read_level === 'public' ? '누구나' : '회원'} · 쓰기 ${b.write_level === 'admin' ? '관리자' : '회원'}</small></div>
+      <select name="${b.slug}">${opt(b.slug, '', '기본값')}${opt(b.slug, 'write', '읽기+쓰기')}${opt(b.slug, 'read', '읽기만')}${opt(b.slug, 'none', '차단')}</select></div>`).join('')}
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button type="button" class="btn btn-ghost btn-sm" data-x>닫기</button><button class="btn btn-blue btn-sm">저장</button></div></form>`;
+  document.body.appendChild(dlg);
+  $('[data-x]', dlg).onclick = () => dlg.remove();
+  $('form', dlg).onsubmit = async (e) => { e.preventDefault(); const perms = Object.fromEntries([...new FormData(e.target)].filter(([, v]) => v)); await api(`/api/admin/users/${uid}/perms`, { method: 'PUT', body: { perms } }); dlg.remove(); toast('게시판 권한을 저장했습니다.'); };
+}
 
 // ---------- 시작 ----------
 (async () => { await loadMe(); renderUser(); render(); })();
