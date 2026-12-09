@@ -6,3 +6,6 @@ node_modules/
 import/
 data/seed*.sql
 data/images/
+
+tmp_*
+*.local.json
