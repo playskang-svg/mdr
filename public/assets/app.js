@@ -34,8 +34,8 @@ function renderUser() {
   const el = $('#hdUser');
   const gu = $('#gnbUser'); if (gu) gu.innerHTML = store.user ? `<a href="/mypage" data-link>내 정보 (${esc(store.user.name || store.user.account)})</a>${isAdmin() ? '<a href="/admin" data-link>관리자 페이지</a>' : ''}` : '<a href="/signup" data-link>회원가입 신청</a>';
   if (store.user) {
-    el.innerHTML = `${isAdmin() ? '<a class="btn btn-ghost btn-sm hide-m" href="/admin" data-link>관리</a>' : ''}
-      <a class="btn btn-ghost btn-sm hide-s" href="/mypage" data-link>${esc(store.user.name || store.user.account)}님</a>
+    el.innerHTML = `${isAdmin() ? '<a class="btn btn-ghost btn-sm hide-m" href="/admin" data-link>관리모드</a>' : ''}
+      <a class="btn btn-ghost btn-sm hide-s" href="/mypage" data-link>내정보</a>
       <button class="btn btn-gold btn-sm" id="logoutBtn">로그아웃</button>`;
     $('#logoutBtn').onclick = async () => { try { await api('/api/auth/logout', { method: 'POST' }); } catch {} store.token = ''; store.user = null; renderUser(); go('/'); toast('로그아웃했습니다.'); };
   } else {
