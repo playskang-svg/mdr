@@ -326,7 +326,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hub-list{list-style:none;display:flex;flex-direction:column;gap:10px}
 .hub-list li a{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;transition:.2s}
 .hub-list li a:hover{border-color:var(--blue);transform:translateX(4px)}
-.hub-list .mini{width:76px;height:62px;border-radius:12px;background:#dde3ee center/cover;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px}
+.hub-list .mini{width:120px;height:104px;border-radius:12px;background:#dde3ee center/cover;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px}
 .hub-list .mini.none{background:var(--blue-l)}
 .hub-list .tx{min-width:0;display:flex;flex-direction:column}
 .hub-list em{font-style:normal;font-size:12px;font-weight:800;color:var(--blue)}
@@ -552,7 +552,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .hub-feat h3{font-size:19px}
   .hub-feat p{font-size:14.5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .hub-list li a{padding:10px;gap:12px;border-radius:14px}
-  .hub-list .mini{width:64px;height:54px}
+  .hub-list .mini{width:96px;height:88px}
   .hub-list b{font-size:15px}
   /* 소개 */
   .split{gap:26px}
