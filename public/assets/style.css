@@ -571,7 +571,7 @@ button,input,select,textarea{font:inherit;color:inherit}
   .subhero::after{width:240px;height:240px;border-width:36px;bottom:-90px;right:-80px}
   .about-hero{min-height:70svh;padding:calc(var(--hd) + 40px) 0 44px}
   .about-hero h1{font-size:clamp(36px,11vw,50px)}
-  .tabs{flex-wrap:nowrap;overflow-x:auto;margin:-22px -5vw 24px;padding:4px 5vw 8px;scrollbar-width:none}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;margin:-22px 0 24px;padding:4px 2px 8px;scrollbar-width:none}
   .tabs::-webkit-scrollbar{display:none}
   .tabs a{flex:0 0 auto;padding:9px 16px;font-size:14px}
   .toolbar{flex-direction:column;align-items:stretch}
